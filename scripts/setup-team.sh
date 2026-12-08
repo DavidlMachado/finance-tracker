@@ -11,8 +11,11 @@ for role in frontend backend; do
   if [ ! -d "$dir" ]; then
     git worktree add "$dir" -b "${role}-base" origin/main
   fi
-  gh label create "$role" --force >/dev/null
 done
+gh label create frontend --color 1D76DB --description "Frontend engineer (frontend/)" --force >/dev/null
+gh label create backend --color 0E8A16 --description "Backend engineer (backend/)" --force >/dev/null
+gh label create docs --color C5DEF5 --description "Orchestrator: docs, rules, CI and tooling (no app code)" --force >/dev/null
+gh label create behaviour-change --color D93F0B --description "Approved change of existing behaviour; existing tests may change" --force >/dev/null
 
 cat <<MSG
 Done. Open three terminals (or three Claude desktop sessions):

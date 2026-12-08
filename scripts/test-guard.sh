@@ -5,6 +5,10 @@
 #   BEHAVIOUR_CHANGE=true   the PR has the `behaviour-change` label
 #   PR_BODY                 the PR description; must list each changed test file
 #                           under "Allowed test changes:"
+#   PR_LABELS               comma-separated PR labels; when set, the folder (scope)
+#                           check runs: exactly one of frontend / backend / docs, and
+#                           frontend -> only frontend/, backend -> only backend/,
+#                           docs -> nothing in frontend/ or backend/
 set -uo pipefail
 base="${1:-origin/main}"
 cd "$(git rev-parse --show-toplevel)"
@@ -23,10 +27,14 @@ is_test_file() {
 # 1. Existing test files must not be modified, deleted or renamed
 #    without an approved behaviour change listing them.
 merge_base="$(git merge-base "$base" HEAD)"
-while IFS=$'\t' read -r status path rest; do
-  [ -z "${status:-}" ] && continue
+# NUL-separated, unquoted paths: names with spaces or non-ASCII characters can't slip through.
+gitdiff() { git -c core.quotePath=false diff -z "$@"; }
+while IFS= read -r -d '' status; do
+  IFS= read -r -d '' path
+  files=("$path")
+  case "$status" in R*|C*) IFS= read -r -d '' newpath; files+=("$newpath") ;; esac
   case "$status" in A*) continue ;; esac          # new files are always fine
-  for f in "$path" ${rest:-}; do
+  for f in "${files[@]}"; do
     is_test_file "$f" || continue
     if [ "${BEHAVIOUR_CHANGE:-false}" != "true" ]; then
       err "Existing test changed ($status): $f. Fix the code, not the test. Test changes need the 'behaviour-change' label."
@@ -34,7 +42,7 @@ while IFS=$'\t' read -r status path rest; do
       err "Test $f changed but is not listed under 'Allowed test changes:' in the PR body."
     fi
   done
-done < <(git diff --name-status "$merge_base" HEAD; git diff --name-status HEAD)
+done < <(gitdiff --name-status "$merge_base" HEAD; gitdiff --name-status HEAD)
 
 # 2. No skipped / focused / disabled tests anywhere.
 pattern='pytest\.mark\.skip|pytest\.skip\(|pytest\.mark\.xfail|pytest\.xfail\(|\b(it|test|describe)\.(skip|only|todo|fails)\b|\b(xit|xdescribe|xtest|fit|fdescribe)\('
@@ -58,6 +66,26 @@ check_threshold backend/pyproject.toml 'cov-fail-under=[0-9]+' "Backend"
 for k in lines functions branches statements; do
   check_threshold frontend/vite.config.js "$k: [0-9]+" "Frontend $k"
 done
+
+# 4. Scope: each role only changes its own folder (PRs only).
+if [ -n "${PR_LABELS+set}" ]; then
+  roles=()
+  for r in frontend backend docs; do
+    case ",${PR_LABELS}," in *",$r,"*) roles+=("$r") ;; esac
+  done
+  if [ "${#roles[@]}" -ne 1 ]; then
+    err "PR must have exactly one of the labels frontend, backend, docs (has: ${PR_LABELS:-none})."
+  else
+    while IFS= read -r -d '' f; do
+      [ -z "$f" ] && continue
+      case "${roles[0]}" in
+        frontend) [[ "$f" == frontend/* ]] || err "frontend PR changes a file outside frontend/: $f" ;;
+        backend)  [[ "$f" == backend/*  ]] || err "backend PR changes a file outside backend/: $f" ;;
+        docs)     [[ "$f" == frontend/* || "$f" == backend/* ]] && err "docs PR changes application code: $f" ;;
+      esac
+    done < <(gitdiff --no-renames --name-only "$merge_base" HEAD; gitdiff --no-renames --name-only HEAD)
+  fi
+fi
 
 if [ "$fail" -eq 0 ]; then echo "Test guard: OK"; fi
 exit "$fail"

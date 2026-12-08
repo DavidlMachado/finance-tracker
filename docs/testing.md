@@ -13,7 +13,7 @@ Tests exist to make sure behaviour never changes by accident. They are a contrac
 ## When they run
 - **While coding (fast loop):** coders may run only the quick tests:
   `cd backend && uv run pytest -m unit --no-cov` and `cd frontend && npx vitest run <file>`.
-- **Before pushing (full suite, mandatory):** the engineer runs everything, then the reviewer runs it again.
+- **Before pushing (full suite, mandatory):** the engineer runs everything. The reviewer runs it again on the opened PR.
   Backend database tests need **Docker running**.
 - CI (GitHub Actions) on every PR and push to `main`: `backend`, `frontend` and `test-guard` jobs. All three are required to merge.
 
@@ -40,6 +40,11 @@ Tests exist to make sure behaviour never changes by accident. They are a contrac
 `scripts/test-guard.sh` runs in CI and fails when:
 - an existing test file is modified, deleted or renamed without the label and listing,
 - any test is skipped or focused,
-- a coverage threshold is lowered or removed.
+- a coverage threshold is lowered or removed,
+- a PR doesn't have exactly one of `frontend` / `backend` / `docs`, or changes files outside that owner's area
+  (`frontend/`, `backend/`, or no application code for `docs`).
+
+These checks catch mistakes; agents choose labels themselves, so they are not proof against deliberate bypass
+(see the README's Guardrails section).
 
 `main` is protected: changes only by PR, all checks green.
