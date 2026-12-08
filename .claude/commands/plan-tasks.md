@@ -6,7 +6,7 @@ argument-hint: "[feature or milestone name]"
 You are the orchestrator. We have just discussed: $ARGUMENTS
 
 1. Summarise the plan back to me in under 10 bullets and wait for my "go".
-2. If anything in `docs/api-contract.md` or `docs/business-rules.md` must change, make that change on a `docs/<name>` branch, open a PR, run the `reviewer` on it, and merge it with auto-merge once it says APPROVE for the head commit and checks are green (same procedure as `/work` step 10). Contract changes are agreed with me during this planning conversation. Issues are created only after the contract is on `main`.
+2. If anything in `docs/api-contract.md` or `docs/business-rules.md` must change, make that change on a `docs/<name>` branch, open a PR **with `--label docs`**, run the `reviewer` on it, and merge it with auto-merge once it says APPROVE for the head commit and checks are green (same procedure as `/work` step 10). Contract changes are agreed with me during this planning conversation. Issues are created only after the contract is on `main`.
 3. Split the work into issues. Each issue must be small (about half a day for a human) and include:
    - Title
    - Label: `frontend` or `backend` (never both; split instead). Add `behaviour-change` only if I approved changing existing behaviour, and list which test files may change.

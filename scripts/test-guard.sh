@@ -15,6 +15,13 @@ cd "$(git rev-parse --show-toplevel)"
 fail=0
 err() { echo "::error::$*"; fail=1; }
 
+# Lines after "Allowed test changes:" in the PR body, one path each, with list
+# markers and backticks stripped, so only exact paths match.
+allowed_tests() {
+  sed -n '/Allowed test changes:/,$p' <<<"${PR_BODY:-}" | tail -n +2 \
+    | sed -E 's/^[[:space:]]*[-*+][[:space:]]+//; s/`//g; s/[[:space:]]+$//'
+}
+
 is_test_file() {
   case "$1" in
     backend/tests/*) return 0 ;;
@@ -32,13 +39,16 @@ gitdiff() { git -c core.quotePath=false diff -z "$@"; }
 while IFS= read -r -d '' status; do
   IFS= read -r -d '' path
   files=("$path")
-  case "$status" in R*|C*) IFS= read -r -d '' newpath; files+=("$newpath") ;; esac
-  case "$status" in A*) continue ;; esac          # new files are always fine
+  case "$status" in
+    R*) IFS= read -r -d '' newpath; files+=("$newpath") ;;
+    C*) IFS= read -r -d '' newpath; continue ;;   # a copy leaves its source unchanged; the copy is new
+    A*) continue ;;                               # new files are always fine
+  esac
   for f in "${files[@]}"; do
     is_test_file "$f" || continue
     if [ "${BEHAVIOUR_CHANGE:-false}" != "true" ]; then
       err "Existing test changed ($status): $f. Fix the code, not the test. Test changes need the 'behaviour-change' label."
-    elif ! grep -qF -- "$f" <<<"$(sed -n '/Allowed test changes:/,$p' <<<"${PR_BODY:-}")"; then
+    elif ! grep -qxF -- "$f" <<<"$(allowed_tests)"; then
       err "Test $f changed but is not listed under 'Allowed test changes:' in the PR body."
     fi
   done
