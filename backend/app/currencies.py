@@ -43,3 +43,11 @@ CURRENCY_CODES: frozenset[str] = frozenset(CURRENCIES)
 def is_supported(code: str) -> bool:
     """Return True when ``code`` is one of the supported ISO 4217 codes (exact match, uppercase)."""
     return code in CURRENCY_CODES
+
+
+def currencies_out() -> dict:
+    """Body of GET /api/currencies: the fixed list sorted by code, with its total."""
+    return {
+        "items": [{"code": code, "name": name} for code, name in sorted(CURRENCIES.items())],
+        "total": len(CURRENCIES),
+    }

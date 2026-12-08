@@ -8,7 +8,9 @@ from app.config import settings
 from app.db import SessionLocal
 from app.errors import register_error_handlers
 from app.routes.categories import router as categories_router
+from app.routes.currencies import router as currencies_router
 from app.routes.exchange_rates import router
+from app.routes.settings import router as settings_router
 from app.startup import run_startup_tasks
 
 
@@ -36,6 +38,8 @@ def create_app() -> FastAPI:
     app.get("/api/health")(health)
     app.include_router(router)
     app.include_router(categories_router)
+    app.include_router(settings_router)
+    app.include_router(currencies_router)
     return app
 
 
