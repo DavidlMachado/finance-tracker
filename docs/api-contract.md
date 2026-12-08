@@ -14,6 +14,11 @@ Engineers: do not edit. Ask on your issue if something must change.
   A rate always means **1 unit of the transaction's currency = `rate` units of the base currency**
   (the UI shows "1 USD = 0.9231 EUR").
 - **Currencies:** ISO 4217 codes, uppercase, from the fixed list in `GET /api/currencies`.
+- **Retired currencies:** a currency replaced by the euro (today only `BGN`, retired on `2026-01-01`).
+  It stays valid for dates **before** its `retired_on`. For any date on or after it, or as the base
+  currency, the API answers `400 currency_retired` with
+  `details: { "currency": "BGN", "retired_on": "2026-01-01", "replacement": "EUR" }`.
+  This check runs before any rate lookup.
 - **Dates:** `YYYY-MM-DD`. **Months:** `YYYY-MM`. **Timestamps:** ISO 8601 UTC (`2026-12-08T15:43:39Z`).
 - **IDs:** integers.
 - **Request bodies are strict:** unknown fields → `400 validation_error`. Strings are trimmed; an empty
@@ -62,7 +67,7 @@ Request: `{ "base_currency": "USD" }` (required).
   Then `amount_base` is recomputed from the new rate.
 - All-or-nothing: if any needed rate is unavailable, nothing changes → `502 rate_unavailable`. If a converted
   rate would exceed the maximum rate, nothing changes → 400 `validation_error`.
-- 400 `validation_error`: unknown currency.
+- 400 `validation_error`: unknown currency. 400 `currency_retired`: a retired currency (e.g. `BGN`) can't be the base.
 
 ---
 
@@ -71,10 +76,13 @@ Request: `{ "base_currency": "USD" }` (required).
 ### `GET /api/currencies`
 200: the fixed list of ECB reference currencies (hardcoded in the backend), sorted by code.
 ```json
-{ "items": [ { "code": "AUD", "name": "Australian Dollar" }, { "code": "EUR", "name": "Euro" } ], "total": 31 }
+{ "items": [ { "code": "AUD", "name": "Australian Dollar", "retired_on": null },
+             { "code": "BGN", "name": "Bulgarian Lev", "retired_on": "2026-01-01" } ], "total": 31 }
 ```
 Codes: AUD, BGN, BRL, CAD, CHF, CNY, CZK, DKK, EUR, GBP, HKD, HUF, IDR, ILS, INR, ISK, JPY, KRW, MXN,
 MYR, NOK, NZD, PHP, PLN, RON, SEK, SGD, THB, TRY, USD, ZAR.
+`retired_on` is `null` for every code except `BGN` (`"2026-01-01"`). The frontend uses it to warn before
+sending, and doesn't offer retired currencies as the base currency.
 
 ---
 
@@ -89,7 +97,8 @@ All three parameters are required.
 - `rate_date` is the ECB publication actually used: the latest one **on or before** `date`
   (weekends and holidays use the previous business day; future dates use the newest publication).
 - `from == to` → `rate` `"1.00000000"`, `rate_date` = `date`, `source` `"identity"`.
-- 400 `validation_error`: unsupported currency or malformed date. 502 `rate_unavailable`.
+- 400 `validation_error`: unsupported currency or malformed date. 400 `currency_retired`: `from` or `to` is
+  retired and `date` is on or after its `retired_on`. 502 `rate_unavailable`.
 
 **Caching (backend).** The ECB publishes once per business day, around 16:00 CET; past publications never
 change.
@@ -227,7 +236,8 @@ Request:
 - **Frontend rule:** send `exchange_rate` only when the user typed a rate; otherwise omit it.
 - 201: the transaction.
 - 400 `validation_error`; 400 `invalid_category` (`category_id` doesn't exist);
-  400 `category_type_mismatch` (the category's kind ≠ `type`); 502 `rate_unavailable` (no manual rate given).
+  400 `category_type_mismatch` (the category's kind ≠ `type`); 400 `currency_retired` (`currency` retired on or
+  before `date`, even with a manual rate); 502 `rate_unavailable` (no manual rate given).
 
 ### `PATCH /api/transactions/{id}`
 Any subset of the `POST` fields.

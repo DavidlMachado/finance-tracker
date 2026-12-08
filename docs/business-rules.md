@@ -8,6 +8,10 @@ Owned by the orchestrator. Agreed with the product owner on 2026-12-08.
 - If the base currency changes, `amount_base` is recalculated for all transactions with the historic rates. Manual rates are kept and converted to the new base with that day's rate between the old and new base currencies. All-or-nothing: if any rate is unavailable, the change is refused.
 - Exchange rates: ECB daily rates via frankfurter.app, cached in the database. Weekend/holiday dates use the last available rate; future dates use the latest. Manual rate override is allowed per transaction, and the user is offered one when no rate is available.
 - Supported currencies: the ECB reference list (about 30, e.g. EUR, USD, GBP, CHF, JPY, BRL).
+- **Retired currencies** (replaced by the euro): today only BGN, from 2026-01-01. They can be used only for
+  transactions dated before that day ("Bulgaria uses the euro since 2026-01-01; record it in EUR"), and never
+  as the base currency. Old transactions keep working, including when the base currency changes.
+  Decided with the product owner on 2026-12-08.
 - Money is never a float (see CLAUDE.md).
 
 ## Categories
