@@ -9,16 +9,19 @@ Engineers: do not edit. Ask on your issue if something must change.
   match `^\d{1,10}(\.\d{1,2})?$`. JSON numbers are rejected (they are floats). Every currency, JPY
   included, uses 2 decimals in this API.
 - **Exchange rates:** strings. Responses always have 8 decimals (`"0.92310000"`). Requests must match
-  `^\d{1,10}(\.\d{1,8})?$` and be > 0; more than 8 decimals is rejected, never rounded.
+  `^\d{1,6}(\.\d{1,8})?$` and be > 0; more than 8 decimals is rejected, never rounded. (Max 999999.99999999:
+  with 10-digit amounts this keeps `amount_base` within its column.)
   A rate always means **1 unit of the transaction's currency = `rate` units of the base currency**
   (the UI shows "1 USD = 0.9231 EUR").
 - **Currencies:** ISO 4217 codes, uppercase, from the fixed list in `GET /api/currencies`.
 - **Dates:** `YYYY-MM-DD`. **Months:** `YYYY-MM`. **Timestamps:** ISO 8601 UTC (`2026-12-08T15:43:39Z`).
 - **IDs:** integers.
 - **Request bodies are strict:** unknown fields → `400 validation_error`. Strings are trimmed; an empty
-  optional string (e.g. `notes: ""`) is stored as `null`.
+  optional string (e.g. `notes: ""`) is stored as `null`. In `POST` bodies, `null` for an optional field means
+  the same as omitting it; `null` for a required field → 400. A `PATCH` body with no fields (`{}`) → 400.
 - **Lists:** `{ "items": [...], "total": n }`. Paginated lists accept `limit` (1–200, default 50) and
-  `offset` (≥ 0, default 0); values out of range → `400 validation_error` (never clamped).
+  `offset` (≥ 0, default 0); values out of range → `400 validation_error` (never clamped). An `offset` past
+  the end returns empty `items` with the real `total`.
 - **Errors:** every error, including unknown routes (404) and wrong methods (405), uses
   `{ "error": { "code": "snake_case_code", "message": "Human readable", "details": {} } }`.
   - `400 validation_error`: `details.fields` maps field name → message. FastAPI's default 422 responses
@@ -48,14 +51,17 @@ Engineers: do not edit. Ask on your issue if something must change.
 200: `{ "base_currency": "EUR" }`
 
 ### `PATCH /api/settings`
-Request: `{ "base_currency": "USD" }`
+Request: `{ "base_currency": "USD" }` (required).
 - 200: the updated settings. Same currency as now → 200, nothing changes.
-- Every transaction's `exchange_rate` and `amount_base` are recalculated for the new base:
-  - **automatic rate:** looked up again for `(currency → new base, date)`;
-  - **manual rate:** kept and converted: `new_rate = manual_rate × rate(old base → new base, date)`,
-    still `rate_is_manual: true`. The user's manual information is preserved.
-  - a transaction whose `currency` is the new base gets rate `1`, automatic.
-- All-or-nothing: if any needed rate is unavailable, nothing changes → `502 rate_unavailable`.
+- Every transaction's `exchange_rate` and `amount_base` are recalculated for the new base. Rules are applied
+  **in this order; the first that matches wins**:
+  1. `currency` equals the new base → rate `1`, `rate_is_manual: false` (even if it had a manual rate).
+  2. manual rate → kept and converted: `new_rate = manual_rate × rate(old base → new base, date)`, rounded
+     half-up to 8 decimals, still `rate_is_manual: true`. The user's manual information is preserved.
+  3. automatic rate → looked up again for `(currency → new base, date)`.
+  Then `amount_base` is recomputed from the new rate.
+- All-or-nothing: if any needed rate is unavailable, nothing changes → `502 rate_unavailable`. If a converted
+  rate would exceed the maximum rate, nothing changes → 400 `validation_error`.
 - 400 `validation_error`: unknown currency.
 
 ---
@@ -92,6 +98,7 @@ change.
   already knows which publication answers D (store the mapping `D → rate_date` only when D < today).
 - For today or a future date, always ask the provider (then fall back to the newest cached publication
   ≤ D only if the provider is unreachable).
+- For a past date with no cached mapping while the provider is unreachable: no fallback → `502 rate_unavailable`.
 - Never store a rate under a date it wasn't published for.
 
 ---
@@ -132,7 +139,8 @@ Request: `{ "name": "Rent", "kind": "expense", "parent_id": 3 }`. `name` and `ki
   unique index doesn't work because PostgreSQL treats NULL `parent_id`s as distinct.
 
 ### `PATCH /api/categories/{id}`
-Request: `{ "name": "Home" }`. Only `name` may be sent; `kind` or `parent_id` → 400 `validation_error`.
+Request: `{ "name": "Home" }`. `name` is required and is the only field allowed; `kind`, `parent_id` or an
+empty body → 400 `validation_error`.
 - 200: the category object. Same name rules and errors as `POST`. 404 if missing.
 
 ### `DELETE /api/categories/{id}?move_to={other_id}`
@@ -178,7 +186,7 @@ At startup, if the categories table is **empty**, the backend creates:
 ### `GET /api/transactions`
 Query (all optional): `month=YYYY-MM`, `type=expense|income`, `category_id`, `limit`, `offset`.
 - `category_id` of a top-level category also includes its subcategories. An unknown `category_id` →
-  400 `validation_error`.
+  400 `validation_error`. Malformed filters (bad month, type, non-integer id) → 400 `validation_error`.
 - Sorted by `date` descending, then `id` descending.
 
 200:
@@ -213,8 +221,10 @@ Request:
 - **Optional:** `currency` (defaults to the base currency), `notes` (max 1000), `exchange_rate`.
 - `description`: trimmed, 1–200 characters. `amount` > 0. `date`: any valid date (future dates allowed).
 - `exchange_rate`: when given, it's stored as manual (`rate_is_manual: true`). If `currency` equals the base
-  currency, it must be omitted or `"1"`; anything else → 400 `validation_error`. When omitted, the rate is
-  looked up as in `GET /api/exchange-rates`.
+  currency, it must be omitted or numerically 1 (`"1"`, `"1.00000000"`); it's then stored as rate 1,
+  **automatic**. Any other value → 400 `validation_error`. When omitted, the rate is looked up as in
+  `GET /api/exchange-rates`.
+- **Frontend rule:** send `exchange_rate` only when the user typed a rate; otherwise omit it.
 - 201: the transaction.
 - 400 `validation_error`; 400 `invalid_category` (`category_id` doesn't exist);
   400 `category_type_mismatch` (the category's kind ≠ `type`); 502 `rate_unavailable` (no manual rate given).
@@ -225,8 +235,16 @@ Any subset of the `POST` fields.
   notes, `exchange_rate: null` switches to the automatic rate. `null` for any other field → 400.
 - Validation runs on the **merged** record. E.g. changing only `type` to `income` while the category is an
   expense category → 400 `category_type_mismatch`.
-- If `currency` or `date` changes and `exchange_rate` isn't in the request, the rate is looked up again
-  automatically (`rate_is_manual` becomes `false`).
+- "Changes" means **the new value differs from the stored one**; sending a field with its current value
+  changes nothing.
+- Rate rules:
+  - `exchange_rate` in the request with a value → that manual rate is stored (same rules as `POST`).
+  - `exchange_rate: null` → back to the automatic rate for the (merged) currency and date.
+  - `exchange_rate` absent and `currency` or `date` changes → the rate is looked up again automatically
+    (`rate_is_manual` becomes `false`).
+  - `exchange_rate` absent and neither changes → the current rate, manual or automatic, is kept.
+- **Frontend rule:** an edit form sends `exchange_rate` only if the user typed or changed the rate, `null` if
+  they chose "use automatic rate", and omits it otherwise.
 - `amount_base` is always recalculated.
 - 200: the transaction. 404 if missing. Other errors as `POST`.
 
