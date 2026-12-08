@@ -5,8 +5,9 @@ Owned by the orchestrator. Agreed with the product owner on 2026-12-08.
 ## Currency
 - One **base currency** (default `EUR`, changeable in settings). All totals, budgets and charts are shown in it.
 - Every transaction stores: `amount` + `currency` (original), the `exchange_rate` to the base currency **on the transaction date**, and `amount_base`. The rate is stored, so past months never change when rates move.
-- If the base currency changes, `amount_base` is recalculated for all transactions with the historic rates.
-- Exchange rates: ECB daily rates via frankfurter.app, cached in the database. Weekend/holiday dates use the last available rate. Manual rate override is allowed per transaction.
+- If the base currency changes, `amount_base` is recalculated for all transactions with the historic rates. Manual rates are kept and converted to the new base with that day's rate between the old and new base currencies. All-or-nothing: if any rate is unavailable, the change is refused.
+- Exchange rates: ECB daily rates via frankfurter.app, cached in the database. Weekend/holiday dates use the last available rate; future dates use the latest. Manual rate override is allowed per transaction, and the user is offered one when no rate is available.
+- Supported currencies: the ECB reference list (about 30, e.g. EUR, USD, GBP, CHF, JPY, BRL).
 - Money is never a float (see CLAUDE.md).
 
 ## Categories
@@ -14,13 +15,20 @@ Owned by the orchestrator. Agreed with the product owner on 2026-12-08.
 - Two levels max: category → subcategories (Housing → Rent, Electricity).
 - A transaction can belong to a category or a subcategory.
 - Totals for a category include its subcategories; charts can drill down.
-- Renaming is always allowed. Deleting a category with transactions, recurring rules or budgets is refused until they are moved (the API offers "move to category X").
+- Renaming is always allowed. Deleting a category with transactions, recurring rules or budgets is refused until they are moved (the API offers "move to category X", same kind only).
+- A category with subcategories can't be deleted until its subcategories are deleted.
+- Subcategory names are unique within their parent; top-level names are unique per kind (case-insensitive).
+- Default categories are created at startup whenever there are no categories at all (normally only on the first start).
 - Default expense categories: Housing, Utilities, Groceries, Restaurants, Transport, Leisure, Health, Shopping, Subscriptions, Education, Travel, Gifts, Other.
 - Default income categories: Salary, Freelance, Refunds, Gifts, Other.
 
 ## Transactions
 - Fields: type (`income`/`expense`), amount (> 0), currency, date, category, description, optional notes.
-- Optional link to the recurring rule that generated it.
+- Optional link to the recurring rule that generated it (milestone 2).
+- The category's kind must match the transaction type (an expense can't go in "Salary").
+- Future dates are allowed.
+- **Deleting is permanent** (no recycle bin), always after an "are you sure?" confirmation.
+- The list filters by month, type and category (a parent category includes its subcategories), and shows income and expense totals in the base currency for everything that matches. Search by description comes later (milestone 5).
 - Investment contributions are **not** expenses (they are savings; see Investments).
 
 ## Recurring expenses (and income)
@@ -53,4 +61,4 @@ Owned by the orchestrator. Agreed with the product owner on 2026-12-08.
 - Allocation by asset type and value over time.
 
 ## Later (milestone 5)
-- Net worth, CSV import of bank statements, "safe to spend" for the rest of the month, authentication for online use.
+- Net worth, CSV import of bank statements, "safe to spend" for the rest of the month, search by description, authentication for online use.

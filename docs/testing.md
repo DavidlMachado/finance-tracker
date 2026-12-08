@@ -31,7 +31,12 @@ Tests exist to make sure behaviour never changes by accident. They are a contrac
 4. Existing tests change only for an approved behaviour change:
    - the product owner approves it,
    - the issue and PR get the `behaviour-change` label,
-   - the PR body lists each test file under `Allowed test changes:`.
+   - the PR body ends with a section listing each test file, exactly like this (one path per line,
+     optional `-` bullet and backticks; put it **last** in the body):
+     ```
+     Allowed test changes:
+     - `backend/tests/unit/test_money.py`
+     ```
 5. Bug fix: write a failing regression test first, then fix.
 6. Forbidden: `skip`, `xfail`, `.only`, `.todo`, `xit`, `xdescribe`, `fit`.
 7. Coverage thresholds (80% now) can only go up.

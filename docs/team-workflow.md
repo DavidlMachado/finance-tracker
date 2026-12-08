@@ -55,7 +55,7 @@ flowchart TD
 ## Setup (once)
 1. `gh auth login`
 2. Install deps: `cd backend && uv sync`, `cd frontend && npm install`.
-3. `./scripts/setup-team.sh` creates the engineers' worktrees.
+3. `./scripts/setup-team.sh` creates the engineers' worktrees and the four labels.
 
 ## Loop
 1. **Plan** with the orchestrator → `/plan-tasks <feature>` → issues on GitHub.

@@ -17,3 +17,6 @@ coverage/
 .vscode/
 .idea/
 .DS_Store
+
+# Claude Code local permissions (installed by hand, never committed)
+.claude/settings.local.json

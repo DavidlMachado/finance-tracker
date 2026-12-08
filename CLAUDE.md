@@ -40,7 +40,7 @@ Business rules live in `docs/business-rules.md`. The API lives in `docs/api-cont
 5. **Never decide a behaviour change yourself.** If an existing test or documented behaviour seems wrong, stop, comment on the issue, and report to the orchestrator, who brings it to the human.
 
 ## Money rules
-- Never use floats for money. Backend: `Decimal` and `NUMERIC(14,2)` (`NUMERIC(20,8)` for investment quantities/prices). API: amounts are **strings** (`"12.50"`). Frontend: parse only for display or charts, never to compute stored values.
+- Never use floats for money. Backend: `Decimal` and `NUMERIC` columns with the sizes in `docs/api-contract.md` (storage hints); `NUMERIC(20,8)` for investment quantities/prices. API: amounts are **strings** (`"12.50"`). Frontend: parse only for display or charts, never to compute stored values.
 - Every amount has a currency (ISO 4217, e.g. `EUR`). Totals are computed in the user's base currency using the rate stored on each transaction.
 
 ## Testing rules (strict, enforced by CI)

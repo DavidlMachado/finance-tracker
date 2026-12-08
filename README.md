@@ -196,3 +196,4 @@ and the [team workflow](docs/team-workflow.md).
 - [Testing rules](docs/testing.md)
 - [Roadmap](docs/roadmap.md)
 - [Team workflow](docs/team-workflow.md)
+- [Agent permissions](docs/agent-permissions.md)
