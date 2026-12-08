@@ -15,10 +15,11 @@ Work on issue #$ARGUMENTS.
 6. **Check**: read each coder's report and the diff. Wrong? Send a corrected spec to a new `coder`.
    - If an **existing** test fails: the new code broke something. Have a coder fix the code. Never change the old test.
    - If you believe an existing behaviour really must change: stop and report to the orchestrator. Do not change the test.
-7. **Verify**: full test suite + lint + `scripts/test-guard.sh origin/main` all green.
+7. **Verify**: full test suite (Docker running; database tests included) + lint + `scripts/test-guard.sh origin/main` all green.
 8. **Review**: spawn the `reviewer` subagent with the issue text. CHANGES REQUESTED → delegate fixes to `coder`, review again (max 3 rounds, then stop and ask).
 9. **Ship**:
    - commit with a clear message referencing #$ARGUMENTS
    - `git push -u origin HEAD`
    - `gh pr create --base main --label <your role> --title "..." --body "Closes #$ARGUMENTS ..."` with tests added, test results and the reviewer verdict. If the issue has `behaviour-change`, copy its `Allowed test changes:` list into the body.
+   - post the reviewer's full report on the PR: `gh pr comment <n> --body "..."` (starts with `Engineer review:`)
 10. Report the PR link and anything the orchestrator should know.

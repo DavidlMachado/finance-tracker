@@ -7,12 +7,13 @@ Business rules live in `docs/business-rules.md`. The API lives in `docs/api-cont
 ## Stack
 - **backend/**: Python 3.12, FastAPI, SQLAlchemy 2, Alembic, PostgreSQL. Managed with `uv`. Lint: ruff.
 - **frontend/**: React + **JavaScript** (`.jsx`, no TypeScript), Vite, Tailwind, Recharts. Lint: ESLint.
-- Local database: `docker compose up -d db`.
+- Local database for running the app: `docker compose up -d db`. Tests start their own throwaway database (testcontainers); Docker must be running.
 
 ## Commands
 | What | Command |
 |---|---|
-| Backend tests | `cd backend && uv run pytest` |
+| Backend tests (full, needs Docker) | `cd backend && uv run pytest` |
+| Backend quick tests (no DB, while coding) | `cd backend && uv run pytest -m unit --no-cov` |
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
 | Backend run | `cd backend && uv run uvicorn app.main:app --reload` |
 | Frontend tests | `cd frontend && npm test` |

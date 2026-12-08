@@ -11,8 +11,18 @@ Tests exist to make sure behaviour never changes by accident. They are a contrac
 | End-to-end (from milestone 3) | Playwright, real backend + frontend | | `frontend/e2e/` |
 
 ## When they run
-- Locally: the engineer before pushing, and the reviewer again.
+- **While coding (fast loop):** coders may run only the quick tests:
+  `cd backend && uv run pytest -m unit --no-cov` and `cd frontend && npx vitest run <file>`.
+- **Before pushing (full suite, mandatory):** the engineer runs everything, then the reviewer runs it again.
+  Backend database tests need **Docker running**.
 - CI (GitHub Actions) on every PR and push to `main`: `backend`, `frontend` and `test-guard` jobs. All three are required to merge.
+
+## Test database
+- Backend integration tests use **testcontainers**: each test run starts a fresh, throwaway PostgreSQL
+  in Docker and removes it at the end. The same happens locally and in CI.
+- Tests **never** connect to the development database (`finance`), so they can never touch real data.
+- If Docker is not running, the database tests **fail** with a clear message ("start Docker").
+  They are never skipped automatically: a silent skip could hide a broken feature.
 
 ## Rules
 1. All tests must pass. A red PR is never merged.
