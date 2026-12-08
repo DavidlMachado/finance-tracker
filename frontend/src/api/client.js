@@ -34,7 +34,7 @@ export async function apiRequest(path, { method = 'GET', query, body, signal } =
   try {
     res = await fetch(url, init)
   } catch (err) {
-    if (err.name === 'AbortError') throw err
+    if (signal?.aborted || err?.name === 'AbortError') throw err
     throw new ApiError({
       status: 0,
       code: 'network_error',
@@ -44,7 +44,24 @@ export async function apiRequest(path, { method = 'GET', query, body, signal } =
   }
 
   if (res.status === 204) return null
-  if (res.ok) return await res.json()
+  if (res.ok) {
+    const text = await res.text()
+    let data
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = undefined
+    }
+    if (data === undefined) {
+      throw new ApiError({
+        status: res.status,
+        code: 'invalid_response',
+        message: 'The server sent an invalid response.',
+        details: {},
+      })
+    }
+    return data
+  }
 
   const text = await res.text()
   let parsed

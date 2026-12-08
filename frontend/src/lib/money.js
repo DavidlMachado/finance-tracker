@@ -54,3 +54,27 @@ export function toApiRate(input) {
   if (!isValidRate(input)) return null
   return input.trim().replace(/^0+(?=\d)/, '')
 }
+
+const SUBTRACT_AMOUNT_PATTERN = /^-?\d+(\.\d{1,2})?$/
+
+/** Convert a signed API money string to exact BigInt cents. */
+function toCents(value, name) {
+  if (typeof value !== 'string' || !SUBTRACT_AMOUNT_PATTERN.test(value)) {
+    throw new TypeError(`subtractMoney: ${name} must be a decimal string with at most 2 decimals`)
+  }
+  const negative = value.startsWith('-')
+  const unsigned = negative ? value.slice(1) : value
+  const [integerPart, fractionPart = ''] = unsigned.split('.')
+  const cents = BigInt(integerPart) * 100n + BigInt(fractionPart.padEnd(2, '0'))
+  return negative ? -cents : cents
+}
+
+/** Exact difference of two API money strings (2 decimals max), e.g. subtractMoney('2500.00','1320.45') -> '1179.55' */
+export function subtractMoney(a, b) {
+  const difference = toCents(a, 'a') - toCents(b, 'b')
+  const negative = difference < 0n
+  const absolute = negative ? -difference : difference
+  const integerPart = absolute / 100n
+  const fractionPart = (absolute % 100n).toString().padStart(2, '0')
+  return `${negative ? '-' : ''}${integerPart}.${fractionPart}`
+}
