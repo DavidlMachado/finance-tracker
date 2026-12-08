@@ -10,16 +10,13 @@ describe('MSW', () => {
 
   it('fails a request that has no handler', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       await expect(fetch('/api/not-a-real-endpoint')).rejects.toThrow()
-      const logged = [...errorSpy.mock.calls, ...warnSpy.mock.calls]
-        .map((args) => args.join(' '))
-        .join('\n')
+      const logged = errorSpy.mock.calls.map((args) => args.join(' ')).join('\n')
+      expect(logged).toContain('[MSW]')
       expect(logged).toContain('/api/not-a-real-endpoint')
     } finally {
       errorSpy.mockRestore()
-      warnSpy.mockRestore()
     }
   })
 
