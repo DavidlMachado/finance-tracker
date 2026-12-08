@@ -5,7 +5,7 @@ Owned by the orchestrator. Agreed with the product owner on 2026-12-08.
 ## Currency
 - One **base currency** (default `EUR`, changeable in settings). All totals, budgets and charts are shown in it.
 - Every transaction stores: `amount` + `currency` (original), the `exchange_rate` to the base currency **on the transaction date**, and `amount_base`. The rate is stored, so past months never change when rates move.
-- If the base currency changes, `amount_base` is recalculated for all transactions with the historic rates.
+- If the base currency changes, `amount_base` is recalculated for all transactions with the historic rates. Manual rates are discarded (they were relative to the old base currency). All-or-nothing: if any rate is unavailable, the change is refused.
 - Exchange rates: ECB daily rates via frankfurter.app, cached in the database. Weekend/holiday dates use the last available rate. Manual rate override is allowed per transaction.
 - Money is never a float (see CLAUDE.md).
 
