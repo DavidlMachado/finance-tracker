@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.errors import register_error_handlers
+from app.routes.exchange_rates import router
 
 
 def health() -> dict[str, str]:
@@ -20,6 +21,7 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app)
     app.get("/api/health")(health)
+    app.include_router(router)
     return app
 
 
