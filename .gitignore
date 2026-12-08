@@ -19,4 +19,4 @@ coverage/
 .DS_Store
 
 # Claude Code local permissions (installed by hand, never committed)
-.claude/settings.local.json
+.claude/settings.local.json*
