@@ -47,5 +47,15 @@
 - If coders keep failing a unit, the engineer's spec is too vague. Tighten `/work` step 3 rather than switching to a bigger coder model.
 - Optional: add a GitHub Action with Claude code review on PRs as a third gate.
 
+## Pull request lifecycle
+1. **Engineer** branches from `main`, delegates to coders, runs the full suite, gets the reviewer's APPROVE.
+2. **Engineer** pushes and opens the PR (`Closes #n`), and posts the reviewer report as a PR comment.
+3. **GitHub Actions** runs `backend`, `frontend`, `test-guard`. Red → the engineer fixes the code and pushes again.
+4. **Orchestrator** (`/merge-review`) checks CI, reviews against the issue, contract and the other side's PRs, and posts its review as a comment.
+5. **Product owner (you)** gives the final OK in chat.
+6. **Orchestrator** squash-merges. The branch is deleted and the issue closes.
+
+GitHub itself refuses the merge unless all three checks are green and the branch is up to date with `main`.
+
 ## Test gate
 Every PR must pass `backend`, `frontend` and `test-guard` in CI. See [testing.md](testing.md).
