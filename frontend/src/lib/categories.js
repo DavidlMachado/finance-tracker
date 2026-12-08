@@ -29,3 +29,14 @@ export function flattenCategories(items) {
 export function findCategory(items, id) {
   return flattenCategories(items).find((category) => category.id === id) ?? null
 }
+
+export const CATEGORY_NAME_MAX = 50
+
+/** Client-side check matching the contract (trimmed, 1–50 chars). Returns an error message or null. */
+export function validateCategoryName(name) {
+  if (typeof name !== 'string') return 'Enter a name.'
+  const length = name.trim().length
+  if (length === 0) return 'Enter a name.'
+  if (length > CATEGORY_NAME_MAX) return 'Use at most 50 characters.'
+  return null
+}
