@@ -1,61 +1,61 @@
 # Team workflow (AI agents)
 
+```mermaid
+flowchart TD
+    H["👤 Product owner (human)"] -- plans tasks with --> O["Orchestrator · Opus"]
+    O -- GitHub issues --> FE["Frontend engineer · Opus"]
+    O -- GitHub issues --> BE["Backend engineer · Opus"]
+    FE -- precise specs --> C1["Coders · Haiku"]
+    BE -- precise specs --> C2["Coders · Haiku"]
+    C1 --> PR1["Pull request"]
+    C2 --> PR2["Pull request"]
+    PR1 & PR2 --> R["Reviewer · Opus (fresh context)"]
+    R -- "APPROVE + all CI green" --> M[("main")]
+    R -- "CHANGES REQUESTED" --> FE & BE
 ```
-                 You
-                  │  plan together
-                  ▼
-        ┌──────────────────────┐
-        │ ORCHESTRATOR (Opus)  │  /plan-tasks  → GitHub issues + api-contract.md
-        │ repo on main         │  /merge-review → review + merge PRs
-        └─────────┬────────────┘
-        issues    │ labelled frontend / backend
-       ┌──────────┴───────────┐
-       ▼                      ▼
-┌───────────────┐      ┌───────────────┐
-│ FRONTEND ENG  │      │ BACKEND ENG   │   Opus, each in its own git worktree
-│ /work <issue> │      │ /work <issue> │   design → delegate → review → push → PR
-└──┬────────┬───┘      └──┬────────┬───┘
-   ▼        ▼             ▼        ▼
- coder    coder         coder    coder     Haiku subagents: write code + tests
-   └──┬─────┘             └──┬─────┘
-      ▼                      ▼
-  reviewer               reviewer          subagent: must APPROVE before push
-```
+
+## Roles
+| Role | Model | Where | Does |
+|---|---|---|---|
+| Product owner | human | chat with the orchestrator | Decides what to build, approves behaviour changes during planning, tries the app at each milestone |
+| Orchestrator | Opus | main checkout | Turns the plan into the API contract, business rules and GitHub issues; dispatches issues; unblocks |
+| Frontend engineer | Opus | worktree `../finance-tracker-frontend` | Designs `frontend/` changes and splits them into small specs |
+| Backend engineer | Opus | worktree `../finance-tracker-backend` | Designs `backend/` changes and splits them into small specs |
+| Coder | Haiku | subagent of an engineer | Writes the code and tests for one spec |
+| Reviewer | Opus | subagent, fresh context | Reviews each PR; its APPROVE is required to merge |
 
 ## Why it is built this way
-- **Subagents can't spawn subagents in Claude Code.** So the engineers can't be subagents of the orchestrator, or they couldn't spawn their Haiku coders. Each engineer runs as its own Claude session, and the coders and reviewers are its subagents.
-- **Git worktrees** let both engineers work at the same time without touching each other's files or branches.
-- **GitHub issues** are the task queue. The orchestrator writes them, the engineers read them, and the PRs close them.
-- **`docs/api-contract.md`** is how frontend and backend stay in sync. Only the orchestrator edits it, so the two engineers never guess each other's API.
-- **Two review gates:** the engineer's reviewer checks before push, and the orchestrator's `/merge-review` checks before merge, including whether the frontend and backend PRs fit together.
+- **Subagents can't spawn subagents in Claude Code.** So engineers run as their own Claude sessions, and coders and reviewers are their subagents.
+- **Git worktrees** let both engineers work at the same time without touching each other's files.
+- **GitHub issues** are the task queue; PRs close them.
+- **`docs/api-contract.md`** keeps frontend and backend in sync. Only the orchestrator edits it.
+- **Haiku writes, Opus thinks.** Expensive models design and review; the cheap, fast model types.
+
+## Pull request lifecycle (no human approval per PR)
+1. **Engineer** branches from `main`, delegates units to coders, runs the full test suite.
+2. **Engineer** pushes and opens the PR (`Closes #n`).
+3. **Reviewer** (new subagent, no memory of writing the code) reviews the PR and posts `Reviewer verdict: APPROVE` or `CHANGES REQUESTED`.
+4. On APPROVE, the engineer enables **auto-merge**. GitHub merges only when `backend`, `frontend` and `test-guard` are green and the branch is up to date.
+5. Red check or changes requested → coders fix the **code**, a new review runs, repeat (max 3 rounds, then the orchestrator steps in).
+
+## Guardrails that replace human approval
+- **Hard locks (GitHub):** protected `main`, required checks, no force pushes, squash-only.
+- **Test guard:** existing tests can't change without the `behaviour-change` label (set only during planning with the human), no skipped tests, coverage can't go down.
+- **Behaviour changes are human decisions**, made while planning. Mid-task, an engineer who thinks behaviour must change stops and reports.
+- **Milestone demo:** the human tries the app at the end of each milestone. Tests catch regressions; the demo catches "not what I wanted".
 
 ## Setup (once)
-1. Install the `gh` CLI and run `gh auth login`.
-2. The repo already has these files.
-3. Install deps: `cd backend && uv sync`, `cd frontend && npm install`.
-4. Run `./scripts/setup-team.sh` and open the three sessions it prints.
+1. `gh auth login`
+2. Install deps: `cd backend && uv sync`, `cd frontend && npm install`.
+3. `./scripts/setup-team.sh` creates the engineers' worktrees.
 
-## Daily loop
-1. **Orchestrator:** talk through the feature, then `/plan-tasks <feature>`. Approve the issues.
-2. **Frontend session:** `/work 12`. **Backend session:** `/work 13`. They run in parallel.
-3. Each engineer designs the work, spawns Haiku coders, gets reviewer approval, pushes, and opens a PR.
-4. **Orchestrator:** `/merge-review`. You approve the merges.
-5. In each engineer session, start the next `/work`. It always branches fresh from `origin/main`.
+## Loop
+1. **Plan** with the orchestrator → `/plan-tasks <feature>` → issues on GitHub.
+2. **Dispatch**: the orchestrator starts a frontend and a backend engineer session, each running `/work <issue>`.
+3. **Build → PR → review → auto-merge**, in parallel.
+4. **`/status`** in the orchestrator session shows progress and anything stuck.
+5. End of milestone → demo.
 
 ## Tips
 - Keep issues small. Haiku does well with precise, narrow specs and badly with vague ones.
-- If coders keep failing a unit, the engineer's spec is too vague. Tighten `/work` step 3 rather than switching to a bigger coder model.
-- Optional: add a GitHub Action with Claude code review on PRs as a third gate.
-
-## Pull request lifecycle
-1. **Engineer** branches from `main`, delegates to coders, runs the full suite, gets the reviewer's APPROVE.
-2. **Engineer** pushes and opens the PR (`Closes #n`), and posts the reviewer report as a PR comment.
-3. **GitHub Actions** runs `backend`, `frontend`, `test-guard`. Red → the engineer fixes the code and pushes again.
-4. **Orchestrator** (`/merge-review`) checks CI, reviews against the issue, contract and the other side's PRs, and posts its review as a comment.
-5. **Product owner (you)** gives the final OK in chat.
-6. **Orchestrator** squash-merges. The branch is deleted and the issue closes.
-
-GitHub itself refuses the merge unless all three checks are green and the branch is up to date with `main`.
-
-## Test gate
-Every PR must pass `backend`, `frontend` and `test-guard` in CI. See [testing.md](testing.md).
+- If coders keep failing, the spec is too vague: tighten the design step rather than using a bigger coder model.

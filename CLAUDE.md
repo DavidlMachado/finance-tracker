@@ -22,17 +22,22 @@ Business rules live in `docs/business-rules.md`. The API lives in `docs/api-cont
 | Test guard | `scripts/test-guard.sh origin/main` |
 
 ## Roles
-- **Orchestrator** (Opus, main checkout): plans with the human, owns `docs/`, creates GitHub issues, reviews and merges PRs. Never writes feature code.
+- **Human (product owner)**: plans tasks with the orchestrator, decides behaviour changes during planning, tries the app at the end of each milestone. Does not approve individual PRs.
+- **Orchestrator** (Opus, main checkout): plans with the human, owns `docs/`, creates GitHub issues, dispatches them to the engineers, watches progress and unblocks. Never writes feature code.
 - **Frontend engineer** (Opus, worktree `../finance-tracker-frontend`): owns `frontend/`. Issues labelled `frontend`.
 - **Backend engineer** (Opus, worktree `../finance-tracker-backend`): owns `backend/`. Issues labelled `backend`.
 - **coder** subagent (Haiku): writes the code. Engineers design and delegate; they do not edit source files themselves.
-- **reviewer** subagent: reviews every change before push.
+- **reviewer** subagent (Opus, fresh context): reviews every PR. Its APPROVE is required to merge.
 
 ## Hard rules
 1. Engineers only touch their own folder. `docs/` (API contract, business rules) is changed only by the orchestrator. Need a change? Comment on the issue and stop.
 2. One issue = one branch = one PR. Branch: `feat/<issue>-<short-name>` (or `fix/...`). `main` is protected: everything goes through a PR with green checks.
-3. Never merge your own PR. Only the orchestrator merges, and only with the human's approval.
+3. **Merging is autonomous but conditional.** A PR is merged (squash, via GitHub auto-merge) only when BOTH hold:
+   - the `reviewer` posted a PR comment starting with `Reviewer verdict: APPROVE` for the latest commit, and
+   - all CI checks (`backend`, `frontend`, `test-guard`) are green. GitHub enforces this part.
+   Never merge with CHANGES REQUESTED, a red check, or an unresolved question.
 4. PR body starts with `Closes #<issue>` and lists the tests added and their results.
+5. **Never decide a behaviour change yourself.** If an existing test or documented behaviour seems wrong, stop, comment on the issue, and report to the orchestrator, who brings it to the human.
 
 ## Money rules
 - Never use floats for money. Backend: `Decimal` and `NUMERIC(14,2)` (`NUMERIC(20,8)` for investment quantities/prices). API: amounts are **strings** (`"12.50"`). Frontend: parse only for display or charts, never to compute stored values.
