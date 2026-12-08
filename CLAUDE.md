@@ -30,7 +30,7 @@ Business rules live in `docs/business-rules.md`. The API lives in `docs/api-cont
 - **reviewer** subagent (Opus, fresh context): reviews every opened PR. Its APPROVE on the head commit is required to merge.
 
 ## Hard rules
-1. Engineers only touch their own folder. `docs/` (API contract, business rules) is changed only by the orchestrator. Need a change? Comment on the issue and stop.
+1. Engineers only touch their own folder and use only their own role label. `docs/`, `scripts/`, `.github/`, `.claude/` and this file are changed only by the orchestrator (`docs` label). Need a change? Comment on the issue and stop.
 2. One issue = one branch = one PR. Branch: `feat/<issue>-<short-name>` (or `fix/...`). `main` is protected: everything goes through a PR with green checks.
 3. **Merging is autonomous but conditional.** A PR is merged (squash, via GitHub auto-merge) only when BOTH hold:
    - the `reviewer` posted a PR comment `Reviewer verdict: APPROVE (<sha>)` where `<sha>` is the PR's current head commit, and

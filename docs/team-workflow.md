@@ -34,7 +34,7 @@ flowchart TD
 ## Pull request lifecycle (no human approval per PR)
 1. **Engineer** branches from `main`, delegates units to coders, runs the full test suite.
 2. **Engineer** pushes and opens the PR (`Closes #n`).
-3. **Reviewer** (new subagent, no memory of writing the code) reviews the PR and posts `Reviewer verdict: APPROVE` or `CHANGES REQUESTED`.
+3. **Reviewer** (new subagent, no memory of writing the code) reviews the PR and posts `Reviewer verdict: APPROVE (<sha>)` or `Reviewer verdict: CHANGES REQUESTED (<sha>)`.
 4. On APPROVE **for the PR's current head commit**, the engineer enables **auto-merge**. GitHub merges only when `backend`, `frontend` and `test-guard` are green and the branch is up to date.
 5. Red check or changes requested → the engineer **disables auto-merge first**, coders fix the **code**, a new review runs on the new commit, repeat (max 3 rounds, then the orchestrator steps in).
 
@@ -42,10 +42,12 @@ flowchart TD
 **Enforced (GitHub + CI):**
 - Protected `main`: required checks `backend`, `frontend`, `test-guard`; branch must be up to date; no force pushes; squash-only.
 - Test guard: existing tests can't change without the `behaviour-change` label and a listing in the PR body; no skipped tests; coverage can't go down; each PR has exactly one of `frontend` / `backend` / `docs` and only touches that owner's files.
+- Limit: these stop mistakes, not deliberate cheating. Agents set the labels themselves, and a `docs` PR can change the guard or CI, which run in their edited form on that PR.
 
 **Followed by the agents (instructions only):**
 - Reviewer APPROVE for the head commit before auto-merge; auto-merge disabled before any new push. `/status` flags violations.
 - `behaviour-change` is set only by the orchestrator after the human agrees during planning.
+- Each agent uses only its own role label; only the orchestrator changes `scripts/`, `.github/`, `.claude/`, `CLAUDE.md` and `docs/`.
 - Mid-task, an engineer who thinks behaviour must change stops and reports.
 
 **Human checkpoint:** a demo at the end of each milestone.

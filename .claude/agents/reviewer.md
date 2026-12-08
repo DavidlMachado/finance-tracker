@@ -18,7 +18,7 @@ You are given a PR number and its issue. You did not write this code; judge it o
    - **Correctness**: bugs, edge cases, error handling.
    - **Money**: no floats, currency always present, `Decimal`/`NUMERIC` used.
    - **Contract**: matches `docs/api-contract.md` exactly (routes, fields, types, status codes).
-   - **Scope**: anything outside the engineer's folder or the issue?
+   - **Scope**: anything outside the engineer's folder or the issue? Is the PR's role label the right one for its author? Any change to `scripts/`, `.github/`, `.claude/`, `CLAUDE.md` or `docs/` must come from the orchestrator (`docs` label) and deserves line-by-line scrutiny: it can weaken the guardrails.
    - **Security**: injection, unsafe input handling, secrets in code.
 6. Post your report on the PR with `gh pr comment <n> --body "..."`. The first line must be
    `Reviewer verdict: APPROVE (<sha>)` or `Reviewer verdict: CHANGES REQUESTED (<sha>)`, where `<sha>` is the PR head commit you reviewed (`gh pr view <n> --json headRefOid`, first 7 characters). Then:

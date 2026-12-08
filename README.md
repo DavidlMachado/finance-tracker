@@ -134,7 +134,7 @@ automatic guardrails can replace a human click.
 
 ### Guardrails
 
-**Enforced by GitHub and CI.** No agent can get around these:
+**Enforced by GitHub and CI.** These catch mistakes automatically, on every PR:
 - **Protected `main`:** nobody, human or AI, can push directly, force-push, or merge with a failing check
   or an out-of-date branch.
 - **Three required checks on every PR:** backend tests, frontend tests, and the *test guard*.
@@ -143,6 +143,10 @@ automatic guardrails can replace a human click.
   - skips or focuses tests, or lowers the coverage threshold;
   - changes files outside its owner's folder (`frontend` → `frontend/` only, `backend` → `backend/` only,
     `docs` → no application code).
+
+These are strong against honest mistakes, not against an agent that tries to cheat: the agents choose
+the PR labels themselves, and a `docs` PR can edit the test guard or the CI workflow, which then run
+in their edited form on that same PR.
 
 **Followed by the agents, not enforced.** These are instructions in [CLAUDE.md](CLAUDE.md) and the
 agent files; an agent could break them:
@@ -153,6 +157,9 @@ agent files; an agent could break them:
   orchestrator after I agree during planning, but any agent with the account could add it.
 - **"Fix the code, not the test."** The test guard blocks editing old tests; the agents are told never to
   ask for the label themselves.
+- **Role labels and the guard itself.** Agents are told to use only their own role label, and only the
+  orchestrator changes `scripts/`, `.github/` and the rules. The reviewer gives any PR that touches them
+  extra scrutiny.
 
 **Human checkpoint:** at the end of each milestone I try the app. Tests catch regressions; a demo
 catches "that's not what I wanted".

@@ -40,6 +40,11 @@ Tests exist to make sure behaviour never changes by accident. They are a contrac
 `scripts/test-guard.sh` runs in CI and fails when:
 - an existing test file is modified, deleted or renamed without the label and listing,
 - any test is skipped or focused,
-- a coverage threshold is lowered or removed.
+- a coverage threshold is lowered or removed,
+- a PR doesn't have exactly one of `frontend` / `backend` / `docs`, or changes files outside that owner's area
+  (`frontend/`, `backend/`, or no application code for `docs`).
+
+These checks catch mistakes; agents choose labels themselves, so they are not proof against deliberate bypass
+(see the README's Guardrails section).
 
 `main` is protected: changes only by PR, all checks green.

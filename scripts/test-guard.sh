@@ -27,10 +27,14 @@ is_test_file() {
 # 1. Existing test files must not be modified, deleted or renamed
 #    without an approved behaviour change listing them.
 merge_base="$(git merge-base "$base" HEAD)"
-while IFS=$'\t' read -r status path rest; do
-  [ -z "${status:-}" ] && continue
+# NUL-separated, unquoted paths: names with spaces or non-ASCII characters can't slip through.
+gitdiff() { git -c core.quotePath=false diff -z "$@"; }
+while IFS= read -r -d '' status; do
+  IFS= read -r -d '' path
+  files=("$path")
+  case "$status" in R*|C*) IFS= read -r -d '' newpath; files+=("$newpath") ;; esac
   case "$status" in A*) continue ;; esac          # new files are always fine
-  for f in "$path" ${rest:-}; do
+  for f in "${files[@]}"; do
     is_test_file "$f" || continue
     if [ "${BEHAVIOUR_CHANGE:-false}" != "true" ]; then
       err "Existing test changed ($status): $f. Fix the code, not the test. Test changes need the 'behaviour-change' label."
@@ -38,7 +42,7 @@ while IFS=$'\t' read -r status path rest; do
       err "Test $f changed but is not listed under 'Allowed test changes:' in the PR body."
     fi
   done
-done < <(git diff --name-status "$merge_base" HEAD; git diff --name-status HEAD)
+done < <(gitdiff --name-status "$merge_base" HEAD; gitdiff --name-status HEAD)
 
 # 2. No skipped / focused / disabled tests anywhere.
 pattern='pytest\.mark\.skip|pytest\.skip\(|pytest\.mark\.xfail|pytest\.xfail\(|\b(it|test|describe)\.(skip|only|todo|fails)\b|\b(xit|xdescribe|xtest|fit|fdescribe)\('
@@ -72,14 +76,14 @@ if [ -n "${PR_LABELS+set}" ]; then
   if [ "${#roles[@]}" -ne 1 ]; then
     err "PR must have exactly one of the labels frontend, backend, docs (has: ${PR_LABELS:-none})."
   else
-    while read -r f; do
+    while IFS= read -r -d '' f; do
       [ -z "$f" ] && continue
       case "${roles[0]}" in
         frontend) [[ "$f" == frontend/* ]] || err "frontend PR changes a file outside frontend/: $f" ;;
         backend)  [[ "$f" == backend/*  ]] || err "backend PR changes a file outside backend/: $f" ;;
         docs)     [[ "$f" == frontend/* || "$f" == backend/* ]] && err "docs PR changes application code: $f" ;;
       esac
-    done < <(git diff --no-renames --name-only "$merge_base" HEAD)
+    done < <(gitdiff --no-renames --name-only "$merge_base" HEAD; gitdiff --no-renames --name-only HEAD)
   fi
 fi
 
