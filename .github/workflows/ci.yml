@@ -64,12 +64,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Protect existing tests and coverage thresholds
+      - name: Protect existing tests, coverage thresholds and folder ownership
         env:
           BEHAVIOUR_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'behaviour-change') }}
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
+          if [ "$IS_PR" = "true" ]; then export PR_LABELS="$LABELS"; fi
           if [ "${{ github.event_name }}" = "push" ] && ! git cat-file -e "$BASE" 2>/dev/null; then
             BASE="$(git rev-list --max-parents=0 HEAD)"
           fi

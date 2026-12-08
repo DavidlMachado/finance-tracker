@@ -35,14 +35,20 @@ flowchart TD
 1. **Engineer** branches from `main`, delegates units to coders, runs the full test suite.
 2. **Engineer** pushes and opens the PR (`Closes #n`).
 3. **Reviewer** (new subagent, no memory of writing the code) reviews the PR and posts `Reviewer verdict: APPROVE` or `CHANGES REQUESTED`.
-4. On APPROVE, the engineer enables **auto-merge**. GitHub merges only when `backend`, `frontend` and `test-guard` are green and the branch is up to date.
-5. Red check or changes requested → coders fix the **code**, a new review runs, repeat (max 3 rounds, then the orchestrator steps in).
+4. On APPROVE **for the PR's current head commit**, the engineer enables **auto-merge**. GitHub merges only when `backend`, `frontend` and `test-guard` are green and the branch is up to date.
+5. Red check or changes requested → the engineer **disables auto-merge first**, coders fix the **code**, a new review runs on the new commit, repeat (max 3 rounds, then the orchestrator steps in).
 
 ## Guardrails that replace human approval
-- **Hard locks (GitHub):** protected `main`, required checks, no force pushes, squash-only.
-- **Test guard:** existing tests can't change without the `behaviour-change` label (set only during planning with the human), no skipped tests, coverage can't go down.
-- **Behaviour changes are human decisions**, made while planning. Mid-task, an engineer who thinks behaviour must change stops and reports.
-- **Milestone demo:** the human tries the app at the end of each milestone. Tests catch regressions; the demo catches "not what I wanted".
+**Enforced (GitHub + CI):**
+- Protected `main`: required checks `backend`, `frontend`, `test-guard`; branch must be up to date; no force pushes; squash-only.
+- Test guard: existing tests can't change without the `behaviour-change` label and a listing in the PR body; no skipped tests; coverage can't go down; each PR has exactly one of `frontend` / `backend` / `docs` and only touches that owner's files.
+
+**Followed by the agents (instructions only):**
+- Reviewer APPROVE for the head commit before auto-merge; auto-merge disabled before any new push. `/status` flags violations.
+- `behaviour-change` is set only by the orchestrator after the human agrees during planning.
+- Mid-task, an engineer who thinks behaviour must change stops and reports.
+
+**Human checkpoint:** a demo at the end of each milestone.
 
 ## Setup (once)
 1. `gh auth login`

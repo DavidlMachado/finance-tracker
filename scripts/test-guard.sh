@@ -5,6 +5,10 @@
 #   BEHAVIOUR_CHANGE=true   the PR has the `behaviour-change` label
 #   PR_BODY                 the PR description; must list each changed test file
 #                           under "Allowed test changes:"
+#   PR_LABELS               comma-separated PR labels; when set, the folder (scope)
+#                           check runs: exactly one of frontend / backend / docs, and
+#                           frontend -> only frontend/, backend -> only backend/,
+#                           docs -> nothing in frontend/ or backend/
 set -uo pipefail
 base="${1:-origin/main}"
 cd "$(git rev-parse --show-toplevel)"
@@ -58,6 +62,26 @@ check_threshold backend/pyproject.toml 'cov-fail-under=[0-9]+' "Backend"
 for k in lines functions branches statements; do
   check_threshold frontend/vite.config.js "$k: [0-9]+" "Frontend $k"
 done
+
+# 4. Scope: each role only changes its own folder (PRs only).
+if [ -n "${PR_LABELS+set}" ]; then
+  roles=()
+  for r in frontend backend docs; do
+    case ",${PR_LABELS}," in *",$r,"*) roles+=("$r") ;; esac
+  done
+  if [ "${#roles[@]}" -ne 1 ]; then
+    err "PR must have exactly one of the labels frontend, backend, docs (has: ${PR_LABELS:-none})."
+  else
+    while read -r f; do
+      [ -z "$f" ] && continue
+      case "${roles[0]}" in
+        frontend) [[ "$f" == frontend/* ]] || err "frontend PR changes a file outside frontend/: $f" ;;
+        backend)  [[ "$f" == backend/*  ]] || err "backend PR changes a file outside backend/: $f" ;;
+        docs)     [[ "$f" == frontend/* || "$f" == backend/* ]] && err "docs PR changes application code: $f" ;;
+      esac
+    done < <(git diff --no-renames --name-only "$merge_base" HEAD)
+  fi
+fi
 
 if [ "$fail" -eq 0 ]; then echo "Test guard: OK"; fi
 exit "$fail"

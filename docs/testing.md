@@ -13,7 +13,7 @@ Tests exist to make sure behaviour never changes by accident. They are a contrac
 ## When they run
 - **While coding (fast loop):** coders may run only the quick tests:
   `cd backend && uv run pytest -m unit --no-cov` and `cd frontend && npx vitest run <file>`.
-- **Before pushing (full suite, mandatory):** the engineer runs everything, then the reviewer runs it again.
+- **Before pushing (full suite, mandatory):** the engineer runs everything. The reviewer runs it again on the opened PR.
   Backend database tests need **Docker running**.
 - CI (GitHub Actions) on every PR and push to `main`: `backend`, `frontend` and `test-guard` jobs. All three are required to merge.
 

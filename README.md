@@ -6,9 +6,9 @@ in multiple currencies.
 
 > **Transparency note.** This project has a second purpose: it is an experiment in **how to build
 > software well with AI agents**. I act as the product owner. The code is planned, written, reviewed
-> and merged by a team of Claude agents, under rules that are enforced automatically by tests and
-> GitHub, not by trust. Everything about how that works is documented below and in [`docs/`](docs/),
-> including what goes wrong.
+> and merged by a team of Claude agents. Some rules are enforced automatically by tests and GitHub;
+> others are instructions the agents follow. Below I say which is which. Everything about how it
+> works is documented here and in [`docs/`](docs/), including what goes wrong.
 
 ---
 
@@ -52,19 +52,40 @@ All the detailed rules are in [docs/business-rules.md](docs/business-rules.md).
 
 Requirements: Docker, Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 24+.
 
-```bash
-docker compose up -d db                                          # PostgreSQL
-cd backend && uv sync && uv run uvicorn app.main:app --reload    # API on http://localhost:8000
-cd frontend && npm install && npm run dev                        # App on http://localhost:5173
-```
-
-Run the tests:
+From the repository root, start the database:
 
 ```bash
-cd backend && uv run pytest        # unit + integration (starts a throwaway database in Docker)
-cd frontend && npm test            # unit + component + integration
-scripts/test-guard.sh origin/main  # checks that existing tests were not changed or skipped
+docker compose up -d db
 ```
+
+In one terminal, start the API (http://localhost:8000):
+
+```bash
+cd backend && uv sync && uv run uvicorn app.main:app --reload
+```
+
+In a second terminal, start the app (http://localhost:5173):
+
+```bash
+cd frontend && npm install && npm run dev
+```
+
+Run the tests, each from the repository root:
+
+```bash
+cd backend && uv run pytest
+```
+
+```bash
+cd frontend && npm test
+```
+
+```bash
+scripts/test-guard.sh origin/main
+```
+
+The backend tests start their own throwaway database in Docker. The test guard checks that existing
+tests weren't changed or skipped.
 
 ---
 
@@ -105,21 +126,39 @@ orchestrator can change.
 4. The engineer opens a pull request.
 5. A reviewer that didn't write the code checks it against the issue, the contract and the rules,
    and posts its verdict on the PR.
-6. On approval, GitHub merges it automatically, **but only if every check is green.**
+6. On approval of the latest commit, the engineer turns on GitHub auto-merge, which merges
+   **only once every check is green.**
 
 I don't approve individual pull requests. That's deliberate: the point is to find out how far
 automatic guardrails can replace a human click.
 
-### Guardrails (enforced, not just written down)
-- **Protected `main`:** nobody, human or AI, can push directly or merge with a failing check.
+### Guardrails
+
+**Enforced by GitHub and CI.** No agent can get around these:
+- **Protected `main`:** nobody, human or AI, can push directly, force-push, or merge with a failing check
+  or an out-of-date branch.
 - **Three required checks on every PR:** backend tests, frontend tests, and the *test guard*.
-- **Tests are a contract.** If new code breaks an old test, the code is wrong, not the test. The
-  [test guard](scripts/test-guard.sh) fails any PR that edits or deletes an existing test, unless I
-  approved that behaviour change during planning. It also blocks skipped tests and lowered coverage.
-- **Behaviour changes are human decisions.** An agent that thinks existing behaviour should change
-  must stop and ask.
-- **Separate ownership:** each engineer can only touch its own folder; only the orchestrator edits `docs/`.
-- **Milestone demos:** tests catch regressions; me trying the app catches "that's not what I wanted".
+- **The [test guard](scripts/test-guard.sh)** fails a PR that:
+  - edits or deletes an existing test, unless the PR has the `behaviour-change` label and lists the file;
+  - skips or focuses tests, or lowers the coverage threshold;
+  - changes files outside its owner's folder (`frontend` → `frontend/` only, `backend` → `backend/` only,
+    `docs` → no application code).
+
+**Followed by the agents, not enforced.** These are instructions in [CLAUDE.md](CLAUDE.md) and the
+agent files; an agent could break them:
+- **The reviewer's approval.** It's a PR comment, not a GitHub review: all agents share my GitHub
+  account, and GitHub doesn't let an account approve its own PR. The engineer is instructed to enable
+  auto-merge only after an APPROVE for the latest commit, and to turn it off before pushing anything new.
+- **Behaviour changes are human decisions.** The `behaviour-change` label is meant to be set only by the
+  orchestrator after I agree during planning, but any agent with the account could add it.
+- **"Fix the code, not the test."** The test guard blocks editing old tests; the agents are told never to
+  ask for the label themselves.
+
+**Human checkpoint:** at the end of each milestone I try the app. Tests catch regressions; a demo
+catches "that's not what I wanted".
+
+Making the second group enforceable (for example, a separate GitHub account for the agents so the
+reviewer and I can give real approvals) is one of the things this experiment may lead to.
 
 ### What I want to learn
 - Can a cheap model write good code if the specs are precise enough?

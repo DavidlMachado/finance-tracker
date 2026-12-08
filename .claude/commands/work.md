@@ -19,12 +19,14 @@ Work on issue #$ARGUMENTS.
 8. **Ship the PR**:
    - commit with a clear message referencing #$ARGUMENTS
    - `git push -u origin HEAD`
-   - `gh pr create --base main --label <your role> --title "..." --body "Closes #$ARGUMENTS ..."` with tests added and test results. If the issue has `behaviour-change`, copy its `Allowed test changes:` list into the body.
-9. **Review**: spawn the `reviewer` subagent with the PR number and the issue text. It reviews the PR and posts its verdict as a PR comment (`Reviewer verdict: APPROVE` or `Reviewer verdict: CHANGES REQUESTED`).
-   - CHANGES REQUESTED → delegate fixes to `coder`, push, and run a **new** reviewer on the new commit. Max 3 rounds, then stop and report to the orchestrator.
-10. **Merge** only after `Reviewer verdict: APPROVE` on the latest commit:
-   - `gh pr merge <n> --squash --auto --delete-branch`. GitHub merges as soon as all checks are green.
-   - If a check fails: have a coder fix the **code** (never an existing test), push, and go back to step 9.
-   - If the branch is behind `main`: `gh pr update-branch <n>`, re-run the full suite locally, and go back to step 9 if anything changed in your folder.
+   - `gh pr create --base main --label <your role> --title "..." --body "Closes #$ARGUMENTS ..."` with tests added and test results.
+   - If the issue has `behaviour-change`: also add `--label behaviour-change` and copy the issue's `Allowed test changes:` list into the PR body. The test guard needs both.
+9. **Review**: spawn a **new** `reviewer` subagent with the PR number and the issue text. It posts its verdict as a PR comment whose first line is `Reviewer verdict: APPROVE (<sha>)` or `Reviewer verdict: CHANGES REQUESTED (<sha>)`.
+   - CHANGES REQUESTED → delegate fixes to `coder`, push, and review again with a new reviewer. Max 3 rounds, then stop and report to the orchestrator.
+10. **Merge**: enable auto-merge only when the latest verdict is APPROVE **and** its `<sha>` equals the PR head:
+   - `gh pr view <n> --json headRefOid --jq '.headRefOid[:7]'` must equal the `<sha>` in the APPROVE comment.
+   - Then: `gh pr merge <n> --squash --auto --delete-branch`. GitHub merges once all checks are green.
+   - **Before ANY new push to the PR** (fixing a failed check, `gh pr update-branch`, anything): first run `gh pr merge <n> --disable-auto`. Otherwise GitHub could merge an unreviewed commit. After the push, go back to step 9.
+   - A failed check is fixed in the **code**, never in an existing test.
    - Wait until `gh pr view <n> --json state` says `MERGED`.
 11. Report to the orchestrator: PR link, merged or blocked, and anything it should know.

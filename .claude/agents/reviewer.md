@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews the current branch's diff against its issue before push. Use after the coders finish and before every commit/push.
+description: Reviews an opened pull request against its issue and posts the verdict on the PR. Use after the PR is opened and again after every new push to it; its APPROVE on the head commit is required before enabling auto-merge.
 model: opus
 tools: Read, Glob, Grep, Bash
 ---
