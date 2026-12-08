@@ -1,0 +1,56 @@
+# Business rules
+
+Owned by the orchestrator. Agreed with the product owner on 2026-12-08.
+
+## Currency
+- One **base currency** (default `EUR`, changeable in settings). All totals, budgets and charts are shown in it.
+- Every transaction stores: `amount` + `currency` (original), the `exchange_rate` to the base currency **on the transaction date**, and `amount_base`. The rate is stored, so past months never change when rates move.
+- If the base currency changes, `amount_base` is recalculated for all transactions with the historic rates.
+- Exchange rates: ECB daily rates via frankfurter.app, cached in the database. Weekend/holiday dates use the last available rate. Manual rate override is allowed per transaction.
+- Money is never a float (see CLAUDE.md).
+
+## Categories
+- Two kinds: `expense` and `income`, kept separate.
+- Two levels max: category → subcategories (Housing → Rent, Electricity).
+- A transaction can belong to a category or a subcategory.
+- Totals for a category include its subcategories; charts can drill down.
+- Renaming is always allowed. Deleting a category with transactions, recurring rules or budgets is refused until they are moved (the API offers "move to category X").
+- Default expense categories: Housing, Utilities, Groceries, Restaurants, Transport, Leisure, Health, Shopping, Subscriptions, Education, Travel, Gifts, Other.
+- Default income categories: Salary, Freelance, Refunds, Gifts, Other.
+
+## Transactions
+- Fields: type (`income`/`expense`), amount (> 0), currency, date, category, description, optional notes.
+- Optional link to the recurring rule that generated it.
+- Investment contributions are **not** expenses (they are savings; see Investments).
+
+## Recurring expenses (and income)
+- Rule: amount, currency, category, description, frequency (`monthly` or `yearly`), day of month (1-31; clamped to the last day of short months), start date, optional end date, active flag.
+- The backend **generates the real transaction** when its date arrives (on startup and daily), never twice for the same rule and period, and catches up missed periods.
+- Editing a rule affects only future transactions. Deleting a rule keeps past transactions.
+- "Fixed costs per month" = sum of active monthly rules + yearly rules / 12, in base currency.
+
+## Budgets (milestone 3)
+- Monthly limit on a category or subcategory, in base currency.
+- A budget on a parent category counts all its subcategories.
+- A budget repeats every month until changed. Changes apply from a given month onward; past months keep the value that applied then.
+- Status: `ok` (< 80%), `warning` (80-100%), `over` (> 100%). Shown as green / orange / red progress bars.
+- Warnings appear on the dashboard and when adding an expense that would cross 80% or 100%.
+- Recurring transactions count like any other.
+
+## Statistics (milestone 3)
+- Spending by category for a month (donut, drill-down to subcategories).
+- Income vs expenses, last 12 months (bars).
+- Savings rate = (income - expenses) / income for the period (undefined if income = 0).
+- Fixed (from recurring rules) vs variable spending.
+- Top categories and change vs previous month.
+
+## Investments (milestone 4)
+- Holding: name, optional ticker, asset type (`stock`, `etf`, `crypto`, `savings`, `bond`, `other`), currency.
+- Operations: buy / sell with quantity, unit price, fees, date. Dividends/interest as income operations.
+- Average cost method for cost basis; realised gain on sell, unrealised gain on current value.
+- Prices: automatic (Yahoo Finance via `yfinance` for stocks/ETFs, CoinGecko for crypto), cached; manual price allowed for anything (manual wins until a newer automatic price).
+- Values in the asset's currency, converted to base at today's rate.
+- Allocation by asset type and value over time.
+
+## Later (milestone 5)
+- Net worth, CSV import of bank statements, "safe to spend" for the rest of the month, authentication for online use.

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Test guard: protects existing tests and coverage thresholds.
+# Usage: scripts/test-guard.sh <base-ref>        (e.g. origin/main)
+# Env (set by CI from the PR):
+#   BEHAVIOUR_CHANGE=true   the PR has the `behaviour-change` label
+#   PR_BODY                 the PR description; must list each changed test file
+#                           under "Allowed test changes:"
+set -uo pipefail
+base="${1:-origin/main}"
+cd "$(git rev-parse --show-toplevel)"
+fail=0
+err() { echo "::error::$*"; fail=1; }
+
+is_test_file() {
+  case "$1" in
+    backend/tests/*) return 0 ;;
+    frontend/e2e/*|frontend/src/test/*) return 0 ;;
+    *.test.js|*.test.jsx|*.spec.js|*.spec.jsx) return 0 ;;
+  esac
+  return 1
+}
+
+# 1. Existing test files must not be modified, deleted or renamed
+#    without an approved behaviour change listing them.
+merge_base="$(git merge-base "$base" HEAD)"
+while IFS=$'\t' read -r status path rest; do
+  [ -z "${status:-}" ] && continue
+  case "$status" in A*) continue ;; esac          # new files are always fine
+  for f in "$path" ${rest:-}; do
+    is_test_file "$f" || continue
+    if [ "${BEHAVIOUR_CHANGE:-false}" != "true" ]; then
+      err "Existing test changed ($status): $f. Fix the code, not the test. Test changes need the 'behaviour-change' label."
+    elif ! grep -qF -- "$f" <<<"$(sed -n '/Allowed test changes:/,$p' <<<"${PR_BODY:-}")"; then
+      err "Test $f changed but is not listed under 'Allowed test changes:' in the PR body."
+    fi
+  done
+done < <(git diff --name-status "$merge_base" HEAD; git diff --name-status HEAD)
+
+# 2. No skipped / focused / disabled tests anywhere.
+pattern='pytest\.mark\.skip|pytest\.skip\(|pytest\.mark\.xfail|pytest\.xfail\(|\b(it|test|describe)\.(skip|only|todo|fails)\b|\b(xit|xdescribe|xtest|fit|fdescribe)\('
+hits="$(git ls-files backend/tests 'frontend/**/*.test.*' 'frontend/**/*.spec.*' 'frontend/e2e/**' \
+        | xargs -r grep -nE "$pattern" 2>/dev/null || true)"
+if [ -n "$hits" ]; then
+  err "Skipped/focused tests are not allowed:"; echo "$hits"
+fi
+
+# 3. Coverage thresholds may only go up.
+num() { grep -oE "$2" <<<"$1" | grep -oE '[0-9]+' | head -1; }
+check_threshold() { # file regex label
+  local old new
+  old="$(num "$(git show "$merge_base:$1" 2>/dev/null)" "$2")"
+  new="$(num "$(cat "$1" 2>/dev/null)" "$2")"
+  if [ -n "$old" ] && { [ -z "$new" ] || [ "$new" -lt "$old" ]; }; then
+    err "$3 coverage threshold lowered or removed ($old -> ${new:-none})."
+  fi
+}
+check_threshold backend/pyproject.toml 'cov-fail-under=[0-9]+' "Backend"
+for k in lines functions branches statements; do
+  check_threshold frontend/vite.config.js "$k: [0-9]+" "Frontend $k"
+done
+
+if [ "$fail" -eq 0 ]; then echo "Test guard: OK"; fi
+exit "$fail"
